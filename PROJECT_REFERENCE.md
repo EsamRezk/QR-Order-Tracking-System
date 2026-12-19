@@ -47,6 +47,7 @@ e:\My Projects\QR Order Tracking System\
 │   ├── favicon.svg
 │   ├── manifest.json           # PWA manifest (start_url: /scan)
 │   ├── notification.mp3        # صوت إشعار الطلب الجديد
+│   ├── keep-awake.mp4          # فيديو 2KB أسود صامت (loop) — احتياطي إبقاء شاشة التلفاز شغالة
 │   └── sw.js                   # Service Worker (cache + offline)
 │
 ├── src/
@@ -65,6 +66,7 @@ e:\My Projects\QR Order Tracking System\
 │   │   ├── useAdminBranch.js   # حفظ الفرع المختار من الأدمن في localStorage (يظل ثابتاً بين الصفحات)
 │   │   ├── useHeartbeat.js    # تتبع الحضور (heartbeat كل 30 ثانية)
 │   │   ├── useOrders.js        # جلب الطلبات + Realtime subscription + جلب احتياطي (كل 30ث / عند إعادة الاتصال)
+│   │   ├── useKeepScreenAwake.js   # شاشة العرض: منع التلفاز من إطفاء/إيقاف الصفحة (Wake Lock + فيديو احتياطي) — صفر نداءات للقاعدة
 │   │   ├── useAutoReloadOnDeploy.js # كل التطبيق (App.jsx): reload تلقائي لما تنزل نسخة جديدة — فحص كل 2 دقيقة + عند الرجوع للتطبيق، وما يقاطعش العامل
 │   │   ├── useScanner.js       # منطق مسح QR + إنشاء/تحديث الطلبات
 │   │   └── useSound.js         # تشغيل صوت الإشعار (Web Audio API)
@@ -694,6 +696,7 @@ npm run lint      # فحص الكود
 
 | التاريخ | الوصف |
 |---------|-------|
+| 2026-12-19 | **📺 شاشة العرض ما تقفش مؤقت تاني.** `useKeepScreenAwake` جديد في `DisplayDashboard`: (1) `navigator.wakeLock.request('screen')` ويتطلب تاني عند رجوع الصفحة للواجهة + فحص كل دقيقة؛ (2) احتياطي للمتصفحات اللي ما تدعمش Wake Lock (أغلب متصفحات التلفزيونات): فيديو `public/keep-awake.mp4` (2KB، H.264 baseline أسود 16×16 + صوت صامت، اتعمل بـ ffmpeg) شغال muted/loop/playsinline بحجم 1px وشفافية 0.01 — لو المتصفح منع التشغيل التلقائي يبدأ مع أول لمسة/ضغطة ريموت. **صفر نداءات للقاعدة** (مُختبر بـ Playwright: نفس عدد طلبات Supabase بالخاصية ومن غيرها). ⚠️ ما بيمنعش "الإطفاء التلقائي" بتاع نظام التلفزيون نفسه (Auto power off / Eco) — ده من إعدادات التلفزيون. |
 | 2026-11-26 | **⏱️ إقفال تلقائي لأي طلب فات عليه ساعتين.** migration 036 (اتطبّقت على الإنتاج): `fn_auto_close_stale_orders(interval default '2 hours')` SECURITY DEFINER (service_role فقط) + `cron.schedule('auto-close-stale-orders','*/5 * * * *')` + `scan_logs.scan_type` يقبل `auto_closed`. الطلب يتقفل عندنا بس (`synced_to_foodics=true`)، وRealtime يشيله من الشاشات. أول تشغيل 02:50 (الرياض): **3740 طلب** اتقفلوا في كل الفروع، وفضل 22 طلب مفتوح كلهم أحدث من ساعتين. قرار العميل: قاعدة الإغلاق قبل الجاهز (طباعة الفاتورة) تفضل زي ما هي، وما اتعملش تعديل الدقيقتين. |
 | 2026-11-26 | **🔄 الـ PWA يتحدث لوحده أول ما تنزل نسخة جديدة.** (1) `useAutoReloadOnDeploy` اتنقل من `DisplayDashboard` لـ `App.jsx` (كل الصفحات). بيتشيّك كل 2 دقيقة + لما التطبيق يرجع للواجهة/يروح للخلفية + لما النت يرجع. التوقيت: في الخلفية أو لحظة الرجوع للتطبيق → reload فوراً؛ مفتوح قدام العامل → يستنى لحد مفيش لمس 45 ثانية ومفيش نافذة تأكيد (`.kitchen-modal-overlay`) ومفيش كتابة في خانة. حماية loop: أقصى محاولتين لنفس النسخة (`sessionStorage kz_reload_attempts`). (2) `main.jsx`: تسجيل الـ SW بـ `updateViaCache:'none'` + `reg.update()` عند الرجوع للواجهة. (3) `sw.js` v3: فتح الصفحات (navigate) بـ `cache:'no-cache'` + احتياطي `index.html` من الكاش لو النت واقع. (4) `public/.htaccess`: `Cache-Control: no-cache, must-revalidate` على `.html/.json/sw.js` (السيرفر كان من غير أي Cache-Control فالمتصفح بيمسك نسخ قديمة). مُختبر على Apache 2.4.58 محلي (configtest OK + الهيدرز) + Playwright: نافذة مفتوحة → ما يتحدثش، بعد الهدوء → اتحدث (35ث)، رجوع من الخلفية → اتحدث فوراً. |
 | 2026-11-26 | **🙈 خيار «إخفاء المباشر» في شاشة الفرع.** قائمة الفلتر جنب البحث (`Kitchen.jsx`) بقت: «كل الطلبات» / «إخفاء المباشر» / ثم كل تطبيق بعدده. «إخفاء المباشر» يخفي الطلبات بدون تطبيق توصيل (`delivery_app = direct`) من النشط و"تم الاستلام"، وعدّادات التابات (النشطة/الجاهزة) بتتحسب من غيرهم، والعنوان يفضل «الطلبات النشطة» (مش «نتائج البحث»). الاختيار **محفوظ على الجوال** (`localStorage` مفتاح `kz_kitchen_app_filter` — بيتحفظ «الكل» أو «إخفاء المباشر» بس، فلتر تطبيق معيّن مؤقت)، و«مسح البحث والفلتر» يرجّع للإعداد المحفوظ. محلي لشاشة الفرع ده بس — ما يأثرش على شاشة العرض ولا على سلة الحذف. مُختبر (Pixel 7): 10 كروت → 6، والاختيار يفضل بعد reload. |
