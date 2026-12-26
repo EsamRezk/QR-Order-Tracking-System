@@ -13,9 +13,9 @@ import { useEffect } from 'react'
 // بيدعم Wake Lock وبيقبل الطلب، لكن شاشة السكون بتاعته بتتجاهله — فالنسخة
 // القديمة (فيديو بس لو Wake Lock مش موجود) ما شغّلتش الفيديو أصلاً.
 //
-// الفيديو مغطي الشاشة كلها خلف المحتوى بشفافية 1% (مش مرئي للعين): متصفحات
-// Chromium ما بتعتبرش الفيديو "شغال" لمنع السكون إلا لو ظاهر بمساحة كافية،
-// فالفيديو اللي 1px ما كانش بيتحسب.
+// ⚠️ الفيديو لازم يفضل 1px في الركن: تلفاز إشبيلية بيرسم الفيديو على طبقة
+// هاردوير فوق الصفحة ومتجاهل الشفافية و z-index — لما خليناه بملء الشاشة
+// (26/12) الشاشة كلها بقت خضرا.
 // بنحاول نشغّله بالصوت الأول (الملف صوته صامت أصلاً، فمفيش أي صوت بيطلع)
 // لأن بعض التلفزيونات بتعدّ تشغيل الصوت بس؛ لو اترفض → mute. أول ضغطة ريموت
 // بتسمح بالتشغيل الكامل.
@@ -51,8 +51,8 @@ export function useKeepScreenAwake() {
       video.setAttribute('aria-hidden', 'true')
       video.setAttribute('tabindex', '-1')
       Object.assign(video.style, {
-        position: 'fixed', top: '0', left: '0', width: '100vw', height: '100vh',
-        objectFit: 'cover', opacity: '0.01', pointerEvents: 'none', zIndex: '-1',
+        position: 'fixed', bottom: '0', left: '0', width: '1px', height: '1px',
+        opacity: '0.01', pointerEvents: 'none', zIndex: '-1',
       })
       // لو المتصفح وقّفه لأي سبب (توفير طاقة) نرجّعه يشتغل
       video.addEventListener('pause', () => { if (!stopped) setTimeout(playVideo, 1000) })
