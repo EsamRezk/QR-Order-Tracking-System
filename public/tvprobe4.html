@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TV probe 4</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; }
+  #bg { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: 0; background: #000; }
+  #page { position: relative; z-index: 1; min-height: 100vh; background: #0d2b45; color: #0f0; font: 22px/1.4 monospace; direction: ltr; }
+  h1 { margin: 0; padding: 10px 14px; font-size: 28px; color: #ff0; }
+  #clock { font: bold 140px monospace; color: #fff; text-align: center; padding: 30px 0 10px; }
+  pre { margin: 0; padding: 0 14px 14px; white-space: pre-wrap; word-break: break-all; }
+</style>
+</head>
+<body>
+<!--
+  فحص رابع (webOS): دليل LG الرسمي بيقول إن شاشة التوقف ما بتظهرش طول ما فيه
+  فيديو شغال بملء الشاشة. هنا فيديو 1280×720 (ملف سليم، مش 16×16) شغال بملء
+  الشاشة "ورا" الصفحة، والصفحة نفسها معتمة فوقه (خلفية كاملة، مش شفافة) — المفروض
+  الناس تشوف الصفحة عادي والتلفاز يعتبر إن فيه فيديو بملء الشاشة. بدون قاعدة بيانات.
+-->
+<video id="bg" src="/keep-awake-full.mp4" loop playsinline></video>
+<div id="page">
+  <h1>KZ TV PROBE 4 — leave idle 10 min, then photo</h1>
+  <div id="clock">--:--:--</div>
+  <pre id="o"></pre>
+</div>
+<script>
+var t0 = Date.now(), o = document.getElementById('o'), v = document.getElementById('bg');
+function log(m) { o.textContent += ((Date.now() - t0) / 1000 | 0) + 's  ' + m + '\n'; }
+setInterval(function () { document.getElementById('clock').textContent = new Date().toTimeString().slice(0, 8); }, 1000);
+function play() {
+  v.muted = false;
+  v.play().then(function () { log('video playing (unmuted)'); }, function () {
+    v.muted = true;
+    v.play().then(function () { log('video playing (muted)'); }, function (e) { log('video ERR ' + e); });
+  });
+}
+play();
+window.addEventListener('keydown', function () { if (v.paused || v.muted) play(); });
+v.addEventListener('pause', function () { log('video paused'); setTimeout(play, 1000); });
+v.addEventListener('error', function () { log('video error ' + (v.error && v.error.code)); });
+setInterval(function () { log('video ' + (v.paused ? 'PAUSED' : 'playing t=' + v.currentTime.toFixed(1)) + (v.muted ? ' muted' : '') + '  ' + v.videoWidth + 'x' + v.videoHeight); }, 60000);
+</script>
+</body>
+</html>
