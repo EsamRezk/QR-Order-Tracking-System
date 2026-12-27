@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TV probe</title>
+<style>
+  body { margin: 0; background: #000; color: #0f0; font: 20px/1.35 monospace; direction: ltr; }
+  h1 { margin: 0; padding: 10px 14px; font-size: 26px; color: #ff0; }
+  pre { margin: 0; padding: 0 14px 14px; white-space: pre-wrap; word-break: break-all; }
+</style>
+</head>
+<body>
+<!--
+  صفحة فحص لمتصفح تلفاز الفرع (مش جزء من التطبيق، ومفيش أي نداء لقاعدة البيانات).
+  بتعرض: الـ objects الخاصة بالمنصة الموجودة في window/navigator، وبتجرب تقفل
+  شاشة السكون لو المتصفح بيوفّر API لكده، وبتسجّل الأحداث و fps وقت ما الشاشة تسوّد.
+-->
+<h1>KZ TV PROBE — leave idle 6 min, then photo</h1>
+<pre id="o"></pre>
+<script>
+var t0 = Date.now(), o = document.getElementById('o');
+function log(m) { o.textContent += ((Date.now() - t0) / 1000 | 0) + 's  ' + m + '\n'; }
+log('UA: ' + navigator.userAgent);
+log('screen: ' + screen.width + 'x' + screen.height + '  viewport: ' + innerWidth + 'x' + innerHeight + '  dpr: ' + devicePixelRatio);
+
+var re = /netcast|palm|webos|colt|coolita|cvte|oipf|hbbtv|saver|idle|power|bridge|luna|tizen|vidaa|hisense|mstar|mtk|mediatek|^tv|tv$|lge|sereen|mirima/i;
+var all = [];
+try { all = Object.getOwnPropertyNames(window); } catch (e) { log('ERR names ' + e); }
+log('WIN: ' + (all.filter(function (k) { return re.test(k); }).join(', ') || '(none)'));
+var navKeys = [];
+try { for (var k in navigator) navKeys.push(k); } catch (e) {}
+log('NAV: ' + (navKeys.filter(function (k) { return re.test(k); }).join(', ') || '(none)'));
+log('wakeLock: ' + ('wakeLock' in navigator) + '  mediaSession: ' + ('mediaSession' in navigator) + '  fullscreen: ' + !!document.documentElement.requestFullscreen);
+log('total window props: ' + all.length);
+
+// محاولات API لقفل شاشة السكون (لو موجودة)
+function tryCall(name, args) {
+  try {
+    if (typeof window[name] === 'function') { var r = window[name].apply(window, args); log('CALLED ' + name + '(' + args.join(',') + ') -> ' + r); }
+  } catch (e) { log('ERR ' + name + ': ' + e); }
+}
+tryCall('NetCastSetScreenSaver', ['disabled']);
+tryCall('NetCastSetScreenSaver', [false]);
+tryCall('NetCastMouseOff', [0]);
+try {
+  if (window.PalmSystem) {
+    log('PalmSystem keys: ' + Object.keys(window.PalmSystem).join(','));
+    if (window.PalmSystem.setWindowProperties) { window.PalmSystem.setWindowProperties({ blockScreenTimeout: true }); log('CALLED PalmSystem.setWindowProperties'); }
+  }
+} catch (e) { log('ERR PalmSystem ' + e); }
+try {
+  if (window.webOSSystem) {
+    log('webOSSystem keys: ' + Object.keys(window.webOSSystem).join(','));
+    if (window.webOSSystem.setWindowProperties) { window.webOSSystem.setWindowProperties({ blockScreenTimeout: true }); log('CALLED webOSSystem.setWindowProperties'); }
+  }
+} catch (e) { log('ERR webOSSystem ' + e); }
+
+['visibilitychange', 'freeze', 'resume'].forEach(function (e) {
+  document.addEventListener(e, function () { log('EVT ' + e + ' vis=' + document.visibilityState); });
+});
+['blur', 'focus', 'pagehide', 'pageshow', 'resize', 'mousemove', 'keydown'].forEach(function (e) {
+  var last = 0;
+  window.addEventListener(e, function () { var n = Date.now(); if (n - last > 5000) { last = n; log('EVT ' + e); } });
+});
+var f = 0; (function r() { f++; requestAnimationFrame(r); })();
+setInterval(function () { log('fps~' + (f / 30).toFixed(0) + '  vis=' + document.visibilityState + '  focus=' + document.hasFocus()); f = 0; }, 30000);
+</script>
+</body>
+</html>
