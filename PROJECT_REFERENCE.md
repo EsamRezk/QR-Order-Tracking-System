@@ -168,7 +168,8 @@ e:\My Projects\QR Order Tracking System\
         ├── 033_purge_cron_history.sql         # مهمة pg_cron يومية (03:00 UTC) تمسح cron.job_run_details الأقدم من يوم
         ├── 034_add_branch_b11_alnozha.sql     # الفرع 11: النزهه (B11) + ربطه بفوديكس + branch_settings افتراضية
         ├── 035_push_notifications.sql         # تنبيهات الموبايل: push_config (مفاتيح VAPID — service_role فقط) + push_subscriptions + rpc_save/delete_push_subscription
-        └── 036_auto_close_stale_orders.sql    # إقفال تلقائي لأي طلب فات عليه ساعتين (pg_cron كل 5 دقائق) + scan_type 'auto_closed'
+        ├── 036_auto_close_stale_orders.sql    # إقفال تلقائي لأي طلب فات عليه ساعتين (pg_cron كل 5 دقائق) + scan_type 'auto_closed'
+        └── 037_case_insensitive_username.sql  # الدخول باسم المستخدم بأي حالة حروف + فهرس فريد lower(username)
 ```
 
 > **Edge Functions:** `supabase/functions/foodics-webhook` (inbound — القناة الرسمية، ويرسل تنبيه موبايل للفرع عند طلب جديد) · `foodics-update-status` (outbound — المزامنة العكسية) · `push-test` (تنبيه تجريبي لجهاز المستخدم) · `test-foodics-webhook` (alias للتوافق). مشترك: `_shared/foodics-status.ts` · `_shared/push.ts` (إرسال Web Push عبر `npm:web-push`).
@@ -256,7 +257,7 @@ device_info TEXT
 ### جدول `users` (المستخدمون)
 ```sql
 id          UUID (PK, auto)
-username    TEXT UNIQUE NOT NULL
+username    TEXT UNIQUE NOT NULL   -- فريد كمان على lower(username)
 password    TEXT NOT NULL               -- يتم هاشه تلقائياً عبر trigger (bcrypt)
 branch_id   UUID FK→branches(id)       -- الفرع (اختياري)
 route       TEXT NOT NULL DEFAULT '/scan' -- المسار بعد الدخول
@@ -281,7 +282,7 @@ started_at      TIMESTAMPTZ DEFAULT now()
 ### RPC Functions (دوال قاعدة البيانات)
 | الدالة | الوصف | الحماية |
 |--------|-------|---------|
-| `authenticate_user(p_username, p_password)` | تسجيل الدخول + التحقق من الباسورد | SECURITY DEFINER |
+| `authenticate_user(p_username, p_password)` | تسجيل الدخول + التحقق من الباسورد (الاسم مش حساس لحالة الحروف، الباسورد حساس) | SECURITY DEFINER |
 | `create_user(p_admin_id, ...)` | إنشاء مستخدم جديد | admin فقط |
 | `delete_user(p_admin_id, p_user_id)` | حذف مستخدم | admin فقط (لا يحذف نفسه) |
 | `list_users(p_admin_id)` | جلب قائمة المستخدمين (بدون باسورد) | admin فقط |
@@ -802,6 +803,7 @@ npm run lint      # فحص الكود
 | 2026-12-27 | **🔍 التلفاز: سيرين SRET-50S4KW2، webOS 22 (7.5.9-39).** إعدادات توفير الطاقة/الإيقاف التلقائي/وضع المنزل كانت مقفولة من الأول ← السبب متصفح webOS (screensaver). فحص 3: captureStream و MSE اشتغلوا لكن الشاشة كلها اتقفلت برسالة «لتشغيل التلفاز اضغط أي زر باستثناء زر التشغيل». دليل LG الرسمي: «شاشة التوقف ما بتظهرش طول ما فيه فيديو شغال بملء الشاشة» ← `tvprobe4.html`: فيديو 1280×720 سليم بملء الشاشة ورا صفحة معتمة. البديل: تطبيق webOS عن طريق Developer Mode (موجود في متجر التلفاز). |
 | 2026-12-27 | **📺 تطبيق webOS لشاشة العرض (`webos-app/`).** فحص 4 فشل: فيديو 1280×720 بملء الشاشة ورا الصفحة ← الشاشة سوّدت بعد 3 دقايق برضو (سياسة الفيديو بملء الشاشة مش بتنطبق على المتصفح). الحل: تطبيق webOS (`com.kebbazone.display`) بيتركّب عن طريق Developer Mode: `index.html` فيه iframe لـ `https://orders.kebbazone.com/` (نفس الموقع ونفس الطلبات للقاعدة) + `luna://com.webos.service.tvpower/power/registerScreenSaverRequest` (subscribe) والرد `responseScreenSaverRequest {ack:false}` + فيديو محلي بملء الشاشة ورا الـ iframe. مربع حالة أول 20 ثانية. البناء: `ares-package webos-app` (@webos-tools/cli) ← `public/webos/kebbazone-display.ipk`. ACG مش مطلوب قبل webOS 26. ⚠️ وضع المطوّر بينتهي كل ~50 ساعة لو ما اتجددش. |
 | 2026-12-27 | **📺 دخول بالريموت في تطبيق التلفاز + إزالة مربع الركن.** التطبيق اتركّب واشتغل على تلفاز إشبيلية، لكن مفيش مؤشر ماوس جوه التطبيقات فالدخول كان مستحيل. (1) `useRemoteFormNav` جديد في `Login`: تركيز تلقائي على أول خانة، أسهم ↑↓، و OK بينقل للي بعدها — على التلفاز/جوه iframe بس (`src/utils/tvApp.js`). (2) اتشال فيديو اللوجو من الركن (كان بيسود ويبيض ومنفعش) ورجع `useKeepScreenAwake` لنسخة الـ 1px، ومعطّل جوه التطبيق. (3) `useAutoReloadOnDeploy`: خانة فاضية عليها تركيز ما بتمنعش التحديث التلقائي. (4) `webos-app` 1.0.1: بيمرّر تركيز الريموت للـ iframe، ومربع الحالة 40 ثانية. صفر نداءات إضافية للقاعدة. |
+| 2026-12-27 | **🔑 اسم المستخدم مش حساس لحالة الحروف.** migration `037`: `authenticate_user` بيقارن `lower(username)`، وفهرس فريد `users_username_lower_key` يمنع اسمين الفرق بينهم حالة الحروف بس (دوال الإضافة/التعديل بترجّع "اسم المستخدم موجود بالفعل"). الباسورد لسه حساس. مطبّق على الإنتاج. |
 
 ---
 
