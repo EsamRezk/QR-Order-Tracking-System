@@ -21,7 +21,7 @@
     ١) luna://com.webos.service.tvpower/power/registerScreenSaverRequest
        لما التلفاز يسأل "أشغّل شاشة التوقف؟" بنرد ack:false.
     ٢) فيديو محلي بملء الشاشة ورا الصفحة (سياسة LG: مفيش شاشة توقف مع فيديو بملء الشاشة).
-  مربع الحالة تحت على اليمين بيظهر أول 20 ثانية بس (للتأكد من التركيب) وبعدين يختفي.
+  مربع الحالة تحت على اليمين بيظهر أول 40 ثانية بس (للتأكد من التركيب) وبعدين يختفي.
 -->
 <video id="bg" src="keep-awake.mp4" loop muted playsinline autoplay></video>
 <iframe id="app" src="https://orders.kebbazone.com/" allow="autoplay; fullscreen"></iframe>
@@ -31,7 +31,7 @@
   var statusEl = document.getElementById('status');
   var lines = [];
   function log(m) { lines.push(m); if (lines.length > 8) lines.shift(); statusEl.textContent = lines.join('\n'); }
-  setTimeout(function () { statusEl.style.display = 'none'; }, 20000);
+  setTimeout(function () { statusEl.style.display = 'none'; }, 40000);
 
   // ── ١) Luna: رفض شاشة التوقف ──
   var CLIENT = 'com.kebbazone.display';
@@ -65,6 +65,13 @@
   function play() { v.play().then(function () { log('video: playing'); }, function (e) { log('video ERR ' + e); }); }
   v.addEventListener('pause', function () { setTimeout(play, 1000); });
   play();
+
+  // ── ضغطات الريموت لازم توصل للموقع جوه الـ iframe (مفيش مؤشر ماوس في التطبيقات) ──
+  var frame = document.getElementById('app');
+  function focusSite() { try { frame.focus(); frame.contentWindow.focus(); } catch (e) {} }
+  frame.addEventListener('load', focusSite);
+  window.addEventListener('keydown', focusSite);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) focusSite(); });
 
   // زرار الرجوع في الريموت: ما نقفلش التطبيق بالغلط
   window.addEventListener('keydown', function (e) { if (e.keyCode === 461) { e.preventDefault(); } });

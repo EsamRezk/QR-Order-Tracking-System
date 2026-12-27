@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { useKeepScreenAwake } from '../hooks/useKeepScreenAwake'
+import { useRemoteFormNav } from '../hooks/useRemoteFormNav'
 import './Login.css'
 
 export default function Login() {
   const { login, isAuthenticated, getDefaultRoute } = useAuth()
   const location = useLocation()
-  // تلفاز الفرع لو خرج لصفحة الدخول (مسح بيانات المتصفح مثلاً) ما يدخلش في السكون
-  useKeepScreenAwake()
+  // تطبيق التلفاز مفيهوش ماوس — الدخول بأسهم الريموت و OK
+  useRemoteFormNav(['login-username', 'login-password', 'login-submit'])
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   // سبب الخروج القسري (مثلاً جلسة رفضتها القاعدة) — يمرّره logout(notice)
@@ -104,6 +104,7 @@ export default function Login() {
           </div>
 
           <button
+            id="login-submit"
             type="submit"
             className="login-btn"
             disabled={loading}

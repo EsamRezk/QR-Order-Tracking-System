@@ -53,7 +53,7 @@ e:\My Projects\QR Order Tracking System\
 │   ├── tvprobe4.html           # فحص رابع: فيديو 1280×720 بملء الشاشة ورا صفحة معتمة (سياسة LG: مفيش screensaver مع فيديو بملء الشاشة)
 │   ├── keep-awake-full.mp4     # فيديو 1280×720 شبه أسود 4ث loop (~6.6KB) لفحص 4
 │   ├── webos/kebbazone-display.ipk # تطبيق webOS المبني من webos-app/ (للتنزيل والتركيب على تلفاز الفرع بوضع المطوّر)
-│   ├── keep-awake-logo.mp4     # لوجو كبة زون بيتحرك (256×256، 4ث loop، ~18KB، صامت) — ظاهر في ركن شاشة العرض/الدخول لمنع سكون متصفح التلفاز
+│   ├── keep-awake.mp4          # فيديو 2KB أسود صامت — احتياطي 1px لو المتصفح مفيهوش Wake Lock
 │   └── sw.js                   # Service Worker (cache + offline)
 │
 ├── src/
@@ -72,7 +72,8 @@ e:\My Projects\QR Order Tracking System\
 │   │   ├── useAdminBranch.js   # حفظ الفرع المختار من الأدمن في localStorage (يظل ثابتاً بين الصفحات)
 │   │   ├── useHeartbeat.js    # تتبع الحضور (heartbeat كل 30 ثانية)
 │   │   ├── useOrders.js        # جلب الطلبات + Realtime subscription + جلب احتياطي (كل 30ث / عند إعادة الاتصال)
-│   │   ├── useKeepScreenAwake.js   # شاشة العرض + صفحة الدخول: منع التلفاز من إطفاء/إيقاف الصفحة (Wake Lock + فيديو لوجو صغير ظاهر في الركن شغال دايماً) — صفر نداءات للقاعدة
+│   │   ├── useKeepScreenAwake.js   # شاشة العرض: Wake Lock، واحتياطي فيديو 1px غير مرئي. جوه تطبيق webOS (iframe) ما بيعملش حاجة — التطبيق نفسه بيمنع شاشة التوقف
+│   │   ├── useRemoteFormNav.js     # صفحة الدخول على التلفاز: تنقّل بأسهم الريموت و OK (التطبيق مفيهوش مؤشر ماوس)
 │   │   ├── useAutoReloadOnDeploy.js # كل التطبيق (App.jsx): reload تلقائي لما تنزل نسخة جديدة — فحص كل 2 دقيقة + عند الرجوع للتطبيق، وما يقاطعش العامل
 │   │   ├── useScanner.js       # منطق مسح QR + إنشاء/تحديث الطلبات
 │   │   └── useSound.js         # تشغيل صوت الإشعار (Web Audio API)
@@ -800,6 +801,7 @@ npm run lint      # فحص الكود
 | 2026-12-27 | **🔍 فحص 2 و 3.** `tvprobe2`: `isBlockedMediaOnWebOSTV()` = false قبل وبعد `setBlockedMediaOnWebOSTV(false)`، والفيديو شغال بالصوت — والشاشة سوّدت برضو ما عدا الفيديو. ← الفكرة: نعرض شاشة العرض كلها **جوه فيديو** (طبقة الفيديو مش بتتخفي). `tvprobe3.html` بيجرب 3 طرق لتحويل canvas لفيديو على التلفاز (captureStream / مقطع MediaRecorder / بث MSE VP8). |
 | 2026-12-27 | **🔍 التلفاز: سيرين SRET-50S4KW2، webOS 22 (7.5.9-39).** إعدادات توفير الطاقة/الإيقاف التلقائي/وضع المنزل كانت مقفولة من الأول ← السبب متصفح webOS (screensaver). فحص 3: captureStream و MSE اشتغلوا لكن الشاشة كلها اتقفلت برسالة «لتشغيل التلفاز اضغط أي زر باستثناء زر التشغيل». دليل LG الرسمي: «شاشة التوقف ما بتظهرش طول ما فيه فيديو شغال بملء الشاشة» ← `tvprobe4.html`: فيديو 1280×720 سليم بملء الشاشة ورا صفحة معتمة. البديل: تطبيق webOS عن طريق Developer Mode (موجود في متجر التلفاز). |
 | 2026-12-27 | **📺 تطبيق webOS لشاشة العرض (`webos-app/`).** فحص 4 فشل: فيديو 1280×720 بملء الشاشة ورا الصفحة ← الشاشة سوّدت بعد 3 دقايق برضو (سياسة الفيديو بملء الشاشة مش بتنطبق على المتصفح). الحل: تطبيق webOS (`com.kebbazone.display`) بيتركّب عن طريق Developer Mode: `index.html` فيه iframe لـ `https://orders.kebbazone.com/` (نفس الموقع ونفس الطلبات للقاعدة) + `luna://com.webos.service.tvpower/power/registerScreenSaverRequest` (subscribe) والرد `responseScreenSaverRequest {ack:false}` + فيديو محلي بملء الشاشة ورا الـ iframe. مربع حالة أول 20 ثانية. البناء: `ares-package webos-app` (@webos-tools/cli) ← `public/webos/kebbazone-display.ipk`. ACG مش مطلوب قبل webOS 26. ⚠️ وضع المطوّر بينتهي كل ~50 ساعة لو ما اتجددش. |
+| 2026-12-27 | **📺 دخول بالريموت في تطبيق التلفاز + إزالة مربع الركن.** التطبيق اتركّب واشتغل على تلفاز إشبيلية، لكن مفيش مؤشر ماوس جوه التطبيقات فالدخول كان مستحيل. (1) `useRemoteFormNav` جديد في `Login`: تركيز تلقائي على أول خانة، أسهم ↑↓، و OK بينقل للي بعدها — على التلفاز/جوه iframe بس (`src/utils/tvApp.js`). (2) اتشال فيديو اللوجو من الركن (كان بيسود ويبيض ومنفعش) ورجع `useKeepScreenAwake` لنسخة الـ 1px، ومعطّل جوه التطبيق. (3) `useAutoReloadOnDeploy`: خانة فاضية عليها تركيز ما بتمنعش التحديث التلقائي. (4) `webos-app` 1.0.1: بيمرّر تركيز الريموت للـ iframe، ومربع الحالة 40 ثانية. صفر نداءات إضافية للقاعدة. |
 
 ---
 

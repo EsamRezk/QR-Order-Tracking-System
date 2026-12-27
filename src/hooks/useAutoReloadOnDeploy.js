@@ -32,7 +32,10 @@ function userIsBusy(lastInteraction) {
   if (Date.now() - lastInteraction < IDLE_MS) return true
   if (document.querySelector('.kitchen-modal-overlay, [role="dialog"]')) return true
   const el = document.activeElement
-  return !!el && ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName)
+  if (!el) return false
+  // خانة فاضية عليها تركيز بس (صفحة الدخول على التلفاز) = محدش بيكتب
+  if (el.tagName === 'INPUT') return el.value !== ''
+  return ['SELECT', 'TEXTAREA'].includes(el.tagName)
 }
 
 function readAttempts() {

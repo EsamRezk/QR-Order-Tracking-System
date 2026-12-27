@@ -1,109 +1,80 @@
 import { useEffect } from 'react'
+import { isInsideTvApp } from '../utils/tvApp'
 
 // ═══════════════════════════════════════════════════════════════════
 // إبقاء شاشة العرض (تلفاز الفرع) شغالة دايماً — بدون أي نداء للقاعدة.
 //
 // التلفاز/المتصفح بيطفّي الشاشة أو يوقّف الصفحة مؤقتاً لما محدش بيلمسها
-// (توفير طاقة / شاشة سكون المتصفح). طريقتين شغالين مع بعض دايماً:
-//   ١) Screen Wake Lock API — "ما تطفّيش الشاشة" طول ما الصفحة ظاهرة.
-//   ٢) فيديو صامت صغير (public/keep-awake-logo.mp4) شغال loop طول الوقت.
-//      متصفحات التلفزيونات بتوقف شاشة السكون طول ما فيه فيديو شغال.
-//
-// ليه الاتنين مع بعض؟ متصفح تلفاز إشبيلية (NetCast SmartTV, Chrome 87)
-// بيدعم Wake Lock وبيقبل الطلب، لكن شاشة السكون بتاعته بتتجاهله — فالنسخة
-// القديمة (فيديو بس لو Wake Lock مش موجود) ما شغّلتش الفيديو أصلاً.
-//
-// الفيديو = لوجو كبة زون صغير بيتحرك (256×256، 4 ثواني loop، ~18KB) ظاهر في
-// الركن تحت على الشمال. ⚠️ تاريخه:
-//   - 1px شفاف: متصفح تلفاز إشبيلية سوّد الشاشة برضو بعد 3–4 دقايق (الصفحة
-//     نفسها كانت شغالة — ده "screensaver" المتصفح لما مؤشر الريموت ما يتحركش).
-//   - بملء الشاشة: الشاشة كلها بقت خضرا (المتصفح بيرسم الفيديو على طبقة
-//     هاردوير فوق الصفحة ومتجاهل الشفافية/z-index، والملف القديم 16×16 ما
-//     كانش بيتفك صح). ممنوع نكبّره لملء الشاشة تاني.
-//   - دلوقتي: فيديو حقيقي بمقاس سليم وظاهر — تجربة إن المتصفح يعتبره فيديو شغال.
-// بنحاول نشغّله بالصوت الأول (الملف صوته صامت أصلاً، فمفيش أي صوت بيطلع)
-// لأن بعض التلفزيونات بتعدّ تشغيل الصوت بس؛ لو اترفض → mute. أول ضغطة ريموت
-// بتسمح بالتشغيل الكامل.
+// (توفير طاقة). طريقتين، الاتنين محليين بالكامل:
+//   ١) Screen Wake Lock API — المتصفحات الحديثة: "ما تطفّيش الشاشة" طول ما
+//      الصفحة ظاهرة. المتصفح بيلغيه لما الصفحة تتخفى، فنطلبه تاني لما ترجع.
+//   ٢) احتياطي للمتصفحات اللي ما تدعمهوش (أغلب متصفحات التلفزيونات القديمة):
+//      فيديو صغير جداً (public/keep-awake.mp4 — 2KB، أسود، صامت) شغال loop
+//      في ركن الصفحة بحجم 1px. المتصفح بيعتبر إن فيه فيديو شغال فما يطفّيش.
+// جوه تطبيق webOS (iframe): ما بنعملش حاجة — التطبيق نفسه بيمنع شاشة التوقف،
+// والتلفاز بيشغّل فيديو واحد بس في المرة، ففيديو تاني هنا بيوقف فيديو التطبيق.
+// ⚠️ متصفح تلفاز webOS (سيرين SRET-50S4KW2) بيتجاهل الطريقتين — الحل webos-app/.
 // الفيديو بيتحمّل مرة واحدة من الموقع نفسه (مش من القاعدة) وبعدها من الكاش.
 // ═══════════════════════════════════════════════════════════════════
 export function useKeepScreenAwake() {
   useEffect(() => {
+    if (isInsideTvApp()) return
     let lock = null
     let video = null
     let stopped = false
 
-    const playVideo = async () => {
-      if (!video || stopped) return
-      try {
-        video.muted = false
-        await video.play()
-      } catch {
-        if (!video || stopped) return
-        try {
-          video.muted = true
-          await video.play()
-        } catch { /* هيتشغل مع أول ضغطة ريموت */ }
-      }
-    }
-
-    const startVideo = () => {
+    const startVideoFallback = () => {
       if (video || stopped) return
       video = document.createElement('video')
-      video.src = '/keep-awake-logo.mp4'
+      video.src = '/keep-awake.mp4'
+      video.muted = true
       video.loop = true
       video.playsInline = true
       video.setAttribute('playsinline', '')
+      video.setAttribute('muted', '')
       video.setAttribute('aria-hidden', 'true')
-      video.setAttribute('poster', '/icons/icon-192.png')
-      video.setAttribute('tabindex', '-1')
+      // ظاهر تقنياً (بعض المتصفحات تتجاهل الفيديو المخفي) لكن غير مرئي للعين
       Object.assign(video.style, {
-        position: 'fixed', bottom: '10px', left: '10px',
-        width: 'clamp(64px, 5vw, 120px)', height: 'clamp(64px, 5vw, 120px)',
-        borderRadius: '12px', background: '#fff', objectFit: 'contain',
-        pointerEvents: 'none', zIndex: '20',
+        position: 'fixed', bottom: '0', left: '0', width: '1px', height: '1px',
+        opacity: '0.01', pointerEvents: 'none', zIndex: '-1',
       })
-      // لو المتصفح وقّفه لأي سبب (توفير طاقة) نرجّعه يشتغل
-      video.addEventListener('pause', () => { if (!stopped) setTimeout(playVideo, 1000) })
       document.body.appendChild(video)
-      playVideo()
+      video.play().catch(() => {
+        // بعض المتصفحات تحتاج أول لمسة/ضغطة ريموت قبل التشغيل
+        const resume = () => { video?.play().catch(() => {}) }
+        window.addEventListener('pointerdown', resume, { once: true })
+        window.addEventListener('keydown', resume, { once: true })
+      })
     }
 
     const requestLock = async () => {
-      if (stopped || lock || document.visibilityState !== 'visible') return
-      if (!('wakeLock' in navigator)) return
+      if (stopped || document.visibilityState !== 'visible') return
+      if (!('wakeLock' in navigator)) { startVideoFallback(); return }
       try {
         lock = await navigator.wakeLock.request('screen')
         lock.addEventListener?.('release', () => { lock = null })
-      } catch { /* مرفوض — الفيديو شغال على أي حال */ }
+      } catch {
+        // مرفوض (سياسة المتصفح / توفير البطارية) → الاحتياطي
+        startVideoFallback()
+      }
     }
 
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
-        requestLock()
-        if (video?.paused) playVideo()
+        if (!lock) requestLock()
+        video?.play().catch(() => {})
       }
     }
 
-    // أول ضغطة ريموت/لمسة = إذن تشغيل كامل من المتصفح
-    const onGesture = () => { if (video && (video.paused || video.muted)) playVideo() }
-
-    startVideo()
     requestLock()
     document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('pointerdown', onGesture)
-    window.addEventListener('keydown', onGesture)
-    // المتصفح ممكن يلغي القفل أو يوقف الفيديو من غير ما الصفحة تتخفى — نتأكد كل دقيقة
-    const timer = setInterval(() => {
-      requestLock()
-      if (video?.paused) playVideo()
-    }, 60000)
+    // المتصفح ممكن يلغي القفل من غير ما الصفحة تتخفى — نتأكد كل دقيقة
+    const timer = setInterval(() => { if (!lock && !video) requestLock() }, 60000)
 
     return () => {
       stopped = true
       clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('pointerdown', onGesture)
-      window.removeEventListener('keydown', onGesture)
       lock?.release?.().catch(() => {})
       if (video) { video.pause(); video.remove(); video = null }
     }
