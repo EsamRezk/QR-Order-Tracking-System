@@ -52,6 +52,7 @@ e:\My Projects\QR Order Tracking System\
 │   ├── tvprobe3.html           # فحص تالت: محتوى متولد من canvas جوه فيديو (A captureStream / B مقطع MediaRecorder / C بث MSE) — أنهي بيفضل ظاهر لما المتصفح يسوّد الصفحة
 │   ├── tvprobe4.html           # فحص رابع: فيديو 1280×720 بملء الشاشة ورا صفحة معتمة (سياسة LG: مفيش screensaver مع فيديو بملء الشاشة)
 │   ├── keep-awake-full.mp4     # فيديو 1280×720 شبه أسود 4ث loop (~6.6KB) لفحص 4
+│   ├── webos/kebbazone-display.ipk # تطبيق webOS المبني من webos-app/ (للتنزيل والتركيب على تلفاز الفرع بوضع المطوّر)
 │   ├── keep-awake-logo.mp4     # لوجو كبة زون بيتحرك (256×256، 4ث loop، ~18KB، صامت) — ظاهر في ركن شاشة العرض/الدخول لمنع سكون متصفح التلفاز
 │   └── sw.js                   # Service Worker (cache + offline)
 │
@@ -798,6 +799,7 @@ npm run lint      # فحص الكود
 | 2026-12-27 | **🔍 نتيجة فحص التلفاز: المنصة webOS.** `tvprobe.html` على تلفاز إشبيلية: شاشة 1920×1080، مفيش PalmSystem/webOSSystem/NetCast*، لكن فيه `onwebOSAccessibilityReady` في window و `navigator.isBlockedMediaOnWebOSTV` / `navigator.setBlockedMediaOnWebOSTV`. اتضافت `tvprobe2.html` تقرا حالة حظر الميديا، تنادي `setBlockedMediaOnWebOSTV(false)` وتشغّل فيديو — يمكن الفيديو المحظور هو اللي مش بيمنع شاشة السكون. |
 | 2026-12-27 | **🔍 فحص 2 و 3.** `tvprobe2`: `isBlockedMediaOnWebOSTV()` = false قبل وبعد `setBlockedMediaOnWebOSTV(false)`، والفيديو شغال بالصوت — والشاشة سوّدت برضو ما عدا الفيديو. ← الفكرة: نعرض شاشة العرض كلها **جوه فيديو** (طبقة الفيديو مش بتتخفي). `tvprobe3.html` بيجرب 3 طرق لتحويل canvas لفيديو على التلفاز (captureStream / مقطع MediaRecorder / بث MSE VP8). |
 | 2026-12-27 | **🔍 التلفاز: سيرين SRET-50S4KW2، webOS 22 (7.5.9-39).** إعدادات توفير الطاقة/الإيقاف التلقائي/وضع المنزل كانت مقفولة من الأول ← السبب متصفح webOS (screensaver). فحص 3: captureStream و MSE اشتغلوا لكن الشاشة كلها اتقفلت برسالة «لتشغيل التلفاز اضغط أي زر باستثناء زر التشغيل». دليل LG الرسمي: «شاشة التوقف ما بتظهرش طول ما فيه فيديو شغال بملء الشاشة» ← `tvprobe4.html`: فيديو 1280×720 سليم بملء الشاشة ورا صفحة معتمة. البديل: تطبيق webOS عن طريق Developer Mode (موجود في متجر التلفاز). |
+| 2026-12-27 | **📺 تطبيق webOS لشاشة العرض (`webos-app/`).** فحص 4 فشل: فيديو 1280×720 بملء الشاشة ورا الصفحة ← الشاشة سوّدت بعد 3 دقايق برضو (سياسة الفيديو بملء الشاشة مش بتنطبق على المتصفح). الحل: تطبيق webOS (`com.kebbazone.display`) بيتركّب عن طريق Developer Mode: `index.html` فيه iframe لـ `https://orders.kebbazone.com/` (نفس الموقع ونفس الطلبات للقاعدة) + `luna://com.webos.service.tvpower/power/registerScreenSaverRequest` (subscribe) والرد `responseScreenSaverRequest {ack:false}` + فيديو محلي بملء الشاشة ورا الـ iframe. مربع حالة أول 20 ثانية. البناء: `ares-package webos-app` (@webos-tools/cli) ← `public/webos/kebbazone-display.ipk`. ACG مش مطلوب قبل webOS 26. ⚠️ وضع المطوّر بينتهي كل ~50 ساعة لو ما اتجددش. |
 
 ---
 

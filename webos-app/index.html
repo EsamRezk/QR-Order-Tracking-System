@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<title>KebbaZone Display</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+  /* فيديو بملء الشاشة ورا الصفحة: سياسة webOS الرسمية — مفيش شاشة توقف طول ما فيه فيديو شغال بملء الشاشة */
+  #bg { position: fixed; top: 0; left: 0; width: 1920px; height: 1080px; width: 100vw; height: 100vh; object-fit: cover; z-index: 0; }
+  #app { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; border: 0; z-index: 1; background: #fff; }
+  #status { position: fixed; bottom: 12px; right: 12px; z-index: 2; background: rgba(0,0,0,.8); color: #0f0;
+            font: 18px/1.4 monospace; direction: ltr; padding: 8px 12px; border-radius: 8px; white-space: pre; }
+</style>
+</head>
+<body>
+<!--
+  تطبيق webOS لشاشة عرض كبة زون (تلفاز الفرع). بيفتح نفس الموقع جوه iframe —
+  نفس الصفحة ونفس الطلبات لقاعدة البيانات بالظبط — وبيمنع شاشة التوقف بطريقتين
+  مسموحين للتطبيقات بس (مش للمواقع في المتصفح):
+    ١) luna://com.webos.service.tvpower/power/registerScreenSaverRequest
+       لما التلفاز يسأل "أشغّل شاشة التوقف؟" بنرد ack:false.
+    ٢) فيديو محلي بملء الشاشة ورا الصفحة (سياسة LG: مفيش شاشة توقف مع فيديو بملء الشاشة).
+  مربع الحالة تحت على اليمين بيظهر أول 20 ثانية بس (للتأكد من التركيب) وبعدين يختفي.
+-->
+<video id="bg" src="keep-awake.mp4" loop muted playsinline autoplay></video>
+<iframe id="app" src="https://orders.kebbazone.com/" allow="autoplay; fullscreen"></iframe>
+<div id="status"></div>
+<script>
+(function () {
+  var statusEl = document.getElementById('status');
+  var lines = [];
+  function log(m) { lines.push(m); if (lines.length > 8) lines.shift(); statusEl.textContent = lines.join('\n'); }
+  setTimeout(function () { statusEl.style.display = 'none'; }, 20000);
+
+  // ── ١) Luna: رفض شاشة التوقف ──
+  var CLIENT = 'com.kebbazone.display';
+  var Bridge = window.WebOSServiceBridge || window.PalmServiceBridge;
+  var keep = []; // لازم نحتفظ بالـ bridge وإلا الاشتراك يتلغى
+  function luna(uri, params, cb) {
+    if (!Bridge) return null;
+    var b = new Bridge();
+    b.onservicecallback = function (msg) { var r; try { r = JSON.parse(msg); } catch (e) { r = { raw: msg }; } if (cb) cb(r); };
+    b.call(uri, JSON.stringify(params));
+    keep.push(b);
+    if (keep.length > 20) keep.splice(1, keep.length - 10); // نسيب الاشتراك الأساسي (أول واحد)
+    return b;
+  }
+  if (!Bridge) {
+    log('luna: NO BRIDGE');
+  } else {
+    luna('luna://com.webos.service.tvpower/power/registerScreenSaverRequest', { subscribe: true, clientName: CLIENT }, function (r) {
+      if (r.timestamp !== undefined) {
+        luna('luna://com.webos.service.tvpower/power/responseScreenSaverRequest', { clientName: CLIENT, ack: false, timestamp: r.timestamp }, function (r2) {
+          log('screensaver blocked: ' + (r2.returnValue !== false));
+        });
+      } else {
+        log('luna register: ' + JSON.stringify(r).slice(0, 80));
+      }
+    });
+  }
+
+  // ── ٢) الفيديو بملء الشاشة ──
+  var v = document.getElementById('bg');
+  function play() { v.play().then(function () { log('video: playing'); }, function (e) { log('video ERR ' + e); }); }
+  v.addEventListener('pause', function () { setTimeout(play, 1000); });
+  play();
+
+  // زرار الرجوع في الريموت: ما نقفلش التطبيق بالغلط
+  window.addEventListener('keydown', function (e) { if (e.keyCode === 461) { e.preventDefault(); } });
+})();
+</script>
+</body>
+</html>

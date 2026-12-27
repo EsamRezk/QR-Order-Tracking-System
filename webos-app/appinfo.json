@@ -1,0 +1,12 @@
+{
+  "id": "com.kebbazone.display",
+  "version": "1.0.0",
+  "vendor": "KebbaZone",
+  "type": "web",
+  "main": "index.html",
+  "title": "KebbaZone Display",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#ffffff",
+  "resolution": "1920x1080"
+}
