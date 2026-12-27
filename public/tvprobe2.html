@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TV probe 2</title>
+<style>
+  body { margin: 0; background: #000; color: #0f0; font: 22px/1.4 monospace; direction: ltr; }
+  h1 { margin: 0; padding: 10px 14px; font-size: 28px; color: #ff0; }
+  pre { margin: 0; padding: 0 14px 14px; white-space: pre-wrap; word-break: break-all; }
+  video { position: fixed; bottom: 12px; left: 12px; width: 120px; height: 120px; background: #fff; border-radius: 12px; }
+</style>
+</head>
+<body>
+<!--
+  فحص تاني لمتصفح تلفاز الفرع (webOS): الفحص الأول لقى دوال خاصة بـ webOS في
+  navigator: isBlockedMediaOnWebOSTV / setBlockedMediaOnWebOSTV. هنا بنقرأها،
+  بنفك حظر الميديا، ونشغّل فيديو — يمكن الفيديو المحظور هو السبب إن المتصفح
+  ما بيعتبرهوش "ميديا شغالة" فيطلّع شاشة السكون. بدون أي نداء لقاعدة البيانات.
+-->
+<h1>KZ TV PROBE 2 — leave idle 6 min, then photo</h1>
+<pre id="o"></pre>
+<video id="v" src="/keep-awake-logo.mp4" loop playsinline></video>
+<script>
+var t0 = Date.now(), o = document.getElementById('o'), v = document.getElementById('v');
+function log(m) { o.textContent += ((Date.now() - t0) / 1000 | 0) + 's  ' + m + '\n'; }
+function show(x) { try { return typeof x === 'object' ? JSON.stringify(x) : String(x); } catch (e) { return String(x); } }
+
+var isB = navigator.isBlockedMediaOnWebOSTV, setB = navigator.setBlockedMediaOnWebOSTV;
+log('typeof is=' + typeof isB + '  set=' + typeof setB);
+try { log('is.length=' + (isB && isB.length) + '  set.length=' + (setB && setB.length)); } catch (e) {}
+try { log('is.toString: ' + String(isB).slice(0, 120)); } catch (e) {}
+
+function readBlocked(tag) {
+  try {
+    var r = isB.call(navigator);
+    if (r && typeof r.then === 'function') r.then(function (x) { log(tag + ' isBlocked (promise) = ' + show(x)); }, function (e) { log(tag + ' isBlocked rejected ' + e); });
+    else log(tag + ' isBlocked = ' + show(r));
+  } catch (e) { log(tag + ' isBlocked ERR ' + e); }
+}
+readBlocked('before');
+
+function trySet(val) {
+  try {
+    var r = setB.call(navigator, val);
+    if (r && typeof r.then === 'function') r.then(function (x) { log('set(' + show(val) + ') promise -> ' + show(x)); readBlocked('after set(' + show(val) + ')'); }, function (e) { log('set(' + show(val) + ') rejected ' + e); });
+    else { log('set(' + show(val) + ') -> ' + show(r)); readBlocked('after set(' + show(val) + ')'); }
+  } catch (e) { log('set(' + show(val) + ') ERR ' + e); }
+}
+if (typeof setB === 'function') { trySet(false); }
+
+function play() {
+  v.muted = false;
+  v.play().then(function () { log('video playing (unmuted)'); }, function () {
+    v.muted = true;
+    v.play().then(function () { log('video playing (muted)'); }, function (e) { log('video play ERR ' + e); });
+  });
+}
+setTimeout(play, 500);
+window.addEventListener('keydown', function () { if (v.paused || v.muted) play(); });
+
+['visibilitychange', 'freeze', 'resume'].forEach(function (e) {
+  document.addEventListener(e, function () { log('EVT ' + e + ' vis=' + document.visibilityState); });
+});
+var f = 0; (function r() { f++; requestAnimationFrame(r); })();
+setInterval(function () {
+  log('fps~' + (f / 30).toFixed(0) + '  video ' + (v.paused ? 'PAUSED' : 'playing t=' + v.currentTime.toFixed(1)) + (v.muted ? ' muted' : ''));
+  f = 0;
+}, 30000);
+setTimeout(function () { readBlocked('t+60s'); }, 60000);
+</script>
+</body>
+</html>
