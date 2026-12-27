@@ -6,16 +6,21 @@ import { useEffect } from 'react'
 // التلفاز/المتصفح بيطفّي الشاشة أو يوقّف الصفحة مؤقتاً لما محدش بيلمسها
 // (توفير طاقة / شاشة سكون المتصفح). طريقتين شغالين مع بعض دايماً:
 //   ١) Screen Wake Lock API — "ما تطفّيش الشاشة" طول ما الصفحة ظاهرة.
-//   ٢) فيديو أسود صامت (public/keep-awake.mp4 — 2KB) شغال loop طول الوقت.
+//   ٢) فيديو صامت صغير (public/keep-awake-logo.mp4) شغال loop طول الوقت.
 //      متصفحات التلفزيونات بتوقف شاشة السكون طول ما فيه فيديو شغال.
 //
 // ليه الاتنين مع بعض؟ متصفح تلفاز إشبيلية (NetCast SmartTV, Chrome 87)
 // بيدعم Wake Lock وبيقبل الطلب، لكن شاشة السكون بتاعته بتتجاهله — فالنسخة
 // القديمة (فيديو بس لو Wake Lock مش موجود) ما شغّلتش الفيديو أصلاً.
 //
-// ⚠️ الفيديو لازم يفضل 1px في الركن: تلفاز إشبيلية بيرسم الفيديو على طبقة
-// هاردوير فوق الصفحة ومتجاهل الشفافية و z-index — لما خليناه بملء الشاشة
-// (26/12) الشاشة كلها بقت خضرا.
+// الفيديو = لوجو كبة زون صغير بيتحرك (256×256، 4 ثواني loop، ~18KB) ظاهر في
+// الركن تحت على الشمال. ⚠️ تاريخه:
+//   - 1px شفاف: متصفح تلفاز إشبيلية سوّد الشاشة برضو بعد 3–4 دقايق (الصفحة
+//     نفسها كانت شغالة — ده "screensaver" المتصفح لما مؤشر الريموت ما يتحركش).
+//   - بملء الشاشة: الشاشة كلها بقت خضرا (المتصفح بيرسم الفيديو على طبقة
+//     هاردوير فوق الصفحة ومتجاهل الشفافية/z-index، والملف القديم 16×16 ما
+//     كانش بيتفك صح). ممنوع نكبّره لملء الشاشة تاني.
+//   - دلوقتي: فيديو حقيقي بمقاس سليم وظاهر — تجربة إن المتصفح يعتبره فيديو شغال.
 // بنحاول نشغّله بالصوت الأول (الملف صوته صامت أصلاً، فمفيش أي صوت بيطلع)
 // لأن بعض التلفزيونات بتعدّ تشغيل الصوت بس؛ لو اترفض → mute. أول ضغطة ريموت
 // بتسمح بالتشغيل الكامل.
@@ -44,15 +49,18 @@ export function useKeepScreenAwake() {
     const startVideo = () => {
       if (video || stopped) return
       video = document.createElement('video')
-      video.src = '/keep-awake.mp4'
+      video.src = '/keep-awake-logo.mp4'
       video.loop = true
       video.playsInline = true
       video.setAttribute('playsinline', '')
       video.setAttribute('aria-hidden', 'true')
+      video.setAttribute('poster', '/icons/icon-192.png')
       video.setAttribute('tabindex', '-1')
       Object.assign(video.style, {
-        position: 'fixed', bottom: '0', left: '0', width: '1px', height: '1px',
-        opacity: '0.01', pointerEvents: 'none', zIndex: '-1',
+        position: 'fixed', bottom: '10px', left: '10px',
+        width: 'clamp(64px, 5vw, 120px)', height: 'clamp(64px, 5vw, 120px)',
+        borderRadius: '12px', background: '#fff', objectFit: 'contain',
+        pointerEvents: 'none', zIndex: '20',
       })
       // لو المتصفح وقّفه لأي سبب (توفير طاقة) نرجّعه يشتغل
       video.addEventListener('pause', () => { if (!stopped) setTimeout(playVideo, 1000) })
