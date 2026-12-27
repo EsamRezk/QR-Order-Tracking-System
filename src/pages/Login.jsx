@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useKeepScreenAwake } from '../hooks/useKeepScreenAwake'
 import './Login.css'
 
 export default function Login() {
   const { login, isAuthenticated, getDefaultRoute } = useAuth()
   const location = useLocation()
+  // تلفاز الفرع لو خرج لصفحة الدخول (مسح بيانات المتصفح مثلاً) ما يدخلش في السكون
+  useKeepScreenAwake()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   // سبب الخروج القسري (مثلاً جلسة رفضتها القاعدة) — يمرّره logout(notice)
