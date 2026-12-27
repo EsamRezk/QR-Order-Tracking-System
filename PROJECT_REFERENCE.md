@@ -49,6 +49,7 @@ e:\My Projects\QR Order Tracking System\
 │   ├── notification.mp3        # صوت إشعار الطلب الجديد
 │   ├── tvprobe.html            # صفحة فحص لمتصفح التلفاز (objects المنصة، محاولة قفل السكون، fps/أحداث) — بدون قاعدة بيانات
 │   ├── tvprobe2.html           # فحص تاني: navigator.isBlockedMediaOnWebOSTV / setBlockedMediaOnWebOSTV(false) + تشغيل فيديو
+│   ├── tvprobe3.html           # فحص تالت: محتوى متولد من canvas جوه فيديو (A captureStream / B مقطع MediaRecorder / C بث MSE) — أنهي بيفضل ظاهر لما المتصفح يسوّد الصفحة
 │   ├── keep-awake-logo.mp4     # لوجو كبة زون بيتحرك (256×256، 4ث loop، ~18KB، صامت) — ظاهر في ركن شاشة العرض/الدخول لمنع سكون متصفح التلفاز
 │   └── sw.js                   # Service Worker (cache + offline)
 │
@@ -793,6 +794,7 @@ npm run lint      # فحص الكود
 | 2026-12-27 | **📺 تجربة فيديو لوجو ظاهر.** تجربة تلفاز إشبيلية 17:38: الشاشة سوّدت بعد 3–4 دقايق والصفحة نفسها شغالة (heartbeat كل 30ث من غير انقطاع) ← ده screensaver متصفح التلفاز لما مؤشر الريموت ما يتحركش، ومتجاهل Wake Lock والفيديو 1px. `public/keep-awake.mp4` (16×16) اتشال واتحط مكانه `public/keep-awake-logo.mp4` (لوجو بيتحرك 256×256 H.264 baseline، ~18KB) ظاهر في الركن تحت شمال بمقاس `clamp(64px, 5vw, 120px)` — مقاس فيديو حقيقي يتفك صح على هاردوير التلفاز، على أمل المتصفح يعتبره فيديو شغال. صفر نداءات للقاعدة (الملف استاتيك من السيرفر ومتكاش). لو ما نفعش: Mouse Jiggler بـ USB (لو التلفاز بيقبل ماوس) أو Fire/Xiaomi TV Stick + Fully Kiosk Browser. |
 | 2026-12-27 | **🔍 تشخيص سكون تلفاز إشبيلية.** نتيجة تجربة اللوجو: الشاشة كلها سوّدت **ما عدا مربع الفيديو** ← متصفح التلفاز بيخفي طبقة الجرافيك (الصفحة) بعد ~3 دقايق من غير حركة مؤشر، وطبقة الفيديو الهاردوير بتفضل ظاهرة. Wake Lock والفيديو ما بيأثروش على المؤقت ده، والأحداث الوهمية من JS ما بتوصلش للمنصة. المنصة غالباً OS تلفزيونات white-label (الـ UA بيدّعي NetCast). اتضافت `public/tvprobe.html` تفحص objects المنصة (NetCast*/PalmSystem/webOSSystem…) وتجرب `NetCastSetScreenSaver`. الحل المضمون: Fire/Android TV Stick + Fully Kiosk Browser؛ البديل الأرخص: Mouse Jiggler بـ USB لو التلفاز بيقبل ماوس. |
 | 2026-12-27 | **🔍 نتيجة فحص التلفاز: المنصة webOS.** `tvprobe.html` على تلفاز إشبيلية: شاشة 1920×1080، مفيش PalmSystem/webOSSystem/NetCast*، لكن فيه `onwebOSAccessibilityReady` في window و `navigator.isBlockedMediaOnWebOSTV` / `navigator.setBlockedMediaOnWebOSTV`. اتضافت `tvprobe2.html` تقرا حالة حظر الميديا، تنادي `setBlockedMediaOnWebOSTV(false)` وتشغّل فيديو — يمكن الفيديو المحظور هو اللي مش بيمنع شاشة السكون. |
+| 2026-12-27 | **🔍 فحص 2 و 3.** `tvprobe2`: `isBlockedMediaOnWebOSTV()` = false قبل وبعد `setBlockedMediaOnWebOSTV(false)`، والفيديو شغال بالصوت — والشاشة سوّدت برضو ما عدا الفيديو. ← الفكرة: نعرض شاشة العرض كلها **جوه فيديو** (طبقة الفيديو مش بتتخفي). `tvprobe3.html` بيجرب 3 طرق لتحويل canvas لفيديو على التلفاز (captureStream / مقطع MediaRecorder / بث MSE VP8). |
 
 ---
 

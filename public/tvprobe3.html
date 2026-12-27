@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TV probe 3</title>
+<style>
+  body { margin: 0; background: #000; color: #0f0; font: 20px/1.35 monospace; direction: ltr; }
+  h1 { margin: 0; padding: 8px 14px; font-size: 26px; color: #ff0; }
+  .row { display: flex; gap: 12px; padding: 0 14px; }
+  .cell { flex: 1; }
+  .cell b { display: block; color: #fff; font-size: 22px; margin: 6px 0; }
+  video { width: 100%; aspect-ratio: 16 / 9; background: #222; display: block; }
+  pre { margin: 0; padding: 8px 14px; white-space: pre-wrap; word-break: break-all; font-size: 18px; }
+  #src { display: none; }
+</style>
+</head>
+<body>
+<!--
+  فحص تالت لتلفاز الفرع: متصفح webOS بيخفي طبقة الصفحة بعد ~3 دقايق من غير حركة
+  مؤشر، لكن طبقة الفيديو بتفضل ظاهرة. هنا بنجرب 3 طرق نعرض بيها محتوى "متولد
+  من الصفحة" جوه فيديو، ونشوف أنهي واحدة بتفضل ظاهرة وبتتحدث بعد ما الشاشة تسوّد:
+    A) canvas.captureStream() → video.srcObject (بث مباشر)
+    B) MediaRecorder يسجّل مقطع قصير من الـ canvas → Blob → video.src
+    C) MediaRecorder بيسجّل على طول → MediaSource (MSE) → video (بث مباشر عن طريق MSE)
+  بدون أي نداء لقاعدة البيانات.
+-->
+<h1>KZ TV PROBE 3 — leave idle 6 min, then photo</h1>
+<div class="row">
+  <div class="cell"><b>A: captureStream</b><video id="vA" muted playsinline autoplay></video></div>
+  <div class="cell"><b>B: recorded clip</b><video id="vB" muted playsinline></video></div>
+  <div class="cell"><b>C: MSE live</b><video id="vC" muted playsinline></video></div>
+</div>
+<pre id="o"></pre>
+<canvas id="src" width="640" height="360"></canvas>
+<script>
+var t0 = Date.now(), o = document.getElementById('o');
+function log(m) { o.textContent += ((Date.now() - t0) / 1000 | 0) + 's  ' + m + '\n'; }
+
+// ── المصدر: canvas فيه ساعة وعدّاد بيتغيروا كل ثانية ──
+var cv = document.getElementById('src'), ctx = cv.getContext('2d'), n = 0;
+function draw() {
+  n++;
+  var d = new Date();
+  ctx.fillStyle = ['#c62828', '#1565c0', '#2e7d32', '#6a1b9a'][n % 4];
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 120px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(d.toTimeString().slice(0, 8), cv.width / 2, 190);
+  ctx.font = 'bold 48px monospace';
+  ctx.fillText('#' + n, cv.width / 2, 290);
+}
+draw();
+setInterval(draw, 1000);
+
+var types = ['video/webm;codecs=h264', 'video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm'];
+var recType = null;
+types.forEach(function (t) {
+  var r = window.MediaRecorder && MediaRecorder.isTypeSupported(t);
+  var m = window.MediaSource && MediaSource.isTypeSupported(t.replace('codecs=', 'codecs="') + (t.indexOf('codecs=') > 0 ? '"' : ''));
+  log('type ' + t + '  recorder=' + r + '  mse=' + m);
+  if (r && m && !recType) recType = t;
+});
+log('chosen: ' + recType);
+
+// ── A ──
+try {
+  var vA = document.getElementById('vA');
+  vA.srcObject = cv.captureStream(5);
+  vA.play().then(function () { log('A playing'); }, function (e) { log('A play ERR ' + e); });
+} catch (e) { log('A ERR ' + e); }
+
+// ── B: مقطع 4 ثواني، يتعاد تسجيله كل 20 ثانية ──
+var vB = document.getElementById('vB'), lastUrl = null;
+function recordClip() {
+  if (!recType) { log('B skipped: no type'); return; }
+  try {
+    var chunks = [], rec = new MediaRecorder(cv.captureStream(5), { mimeType: recType, videoBitsPerSecond: 400000 });
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = function () {
+      var url = URL.createObjectURL(new Blob(chunks, { type: recType }));
+      vB.src = url;
+      vB.play().then(function () {}, function (e) { log('B play ERR ' + e); });
+      if (lastUrl) URL.revokeObjectURL(lastUrl);
+      lastUrl = url;
+    };
+    rec.start();
+    setTimeout(function () { rec.stop(); }, 4000);
+  } catch (e) { log('B ERR ' + e); }
+}
+vB.addEventListener('ended', function () { vB.currentTime = 0; vB.play().catch(function () {}); });
+recordClip();
+setInterval(recordClip, 20000);
+
+// ── C: MSE ──
+(function () {
+  if (!recType || !window.MediaSource) { log('C skipped'); return; }
+  try {
+    var vC = document.getElementById('vC'), ms = new MediaSource(), queue = [], sb = null;
+    vC.src = URL.createObjectURL(ms);
+    ms.addEventListener('sourceopen', function () {
+      try {
+        sb = ms.addSourceBuffer(recType.indexOf('codecs=') > 0 ? recType.replace('codecs=', 'codecs="') + '"' : recType);
+        sb.mode = 'sequence';
+        sb.addEventListener('updateend', pump);
+        var rec = new MediaRecorder(cv.captureStream(5), { mimeType: recType, videoBitsPerSecond: 400000 });
+        rec.ondataavailable = function (e) {
+          if (!e.data || !e.data.size) return;
+          e.data.arrayBuffer().then(function (buf) { queue.push(buf); pump(); });
+        };
+        rec.start(1000);
+        log('C recording');
+      } catch (e) { log('C sourceopen ERR ' + e); }
+    });
+    function pump() {
+      if (!sb || sb.updating || !queue.length) return;
+      try {
+        sb.appendBuffer(queue.shift());
+        // نفضل قريبين من البث المباشر وننضف القديم
+        if (vC.buffered.length) {
+          var end = vC.buffered.end(vC.buffered.length - 1);
+          if (vC.paused) vC.play().then(function () { log('C playing'); }, function (e) { log('C play ERR ' + e); });
+          if (end - vC.currentTime > 3) vC.currentTime = end - 0.5;
+        }
+      } catch (e) { log('C append ERR ' + e); }
+    }
+    setInterval(function () {
+      try {
+        if (sb && !sb.updating && vC.currentTime > 30) sb.remove(0, vC.currentTime - 10);
+      } catch (e) {}
+    }, 15000);
+  } catch (e) { log('C ERR ' + e); }
+})();
+
+setInterval(function () {
+  var a = document.getElementById('vA'), c = document.getElementById('vC');
+  log('A ' + (a.paused ? 'PAUSED' : 'ok') + '  B ' + (vB.paused ? 'PAUSED' : 'ok') + '  C ' + (c.paused ? 'PAUSED' : 'ok t=' + c.currentTime.toFixed(1)));
+}, 30000);
+</script>
+</body>
+</html>
